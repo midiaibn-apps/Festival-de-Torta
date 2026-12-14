@@ -17,6 +17,20 @@ const user=req.headers.get('oai-authenticated-user-id')
 const f=await req.formData(),{action:a,id,names,pix,recipient,phase,category,name,file}=Object.fromEntries(f)
 const cfg=await q('select * from config where id=1').first(),admin=!!user&&user===cfg?.owner
 const now=Date.now()
+const staffPin=f.get('staffPin')
+let tester=false
+if(!admin&&demo&&staffPin){
+check(now<Date.parse(env.FESTIVAL_TEST_UNTIL),'A senha de teste expirou.')
+const origin=req.headers.get('cf-connecting-ip')||user||'local'
+const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(origin))
+const key='staff-'+btoa(String.fromCharCode(...new Uint8Array(digest)))
+const counter=await q('insert into pin_limits values(?,1,?) on conflict(phone) do update set attempts=case when until_ms<=? then 1 else attempts+1 end,until_ms=case when until_ms<=? then excluded.until_ms else until_ms end returning attempts',key,now+300000,now,now).first()
+check(counter.attempts<=5,'Muitas tentativas. Aguarde cinco minutos.')
+check(typeof staffPin==='string'&&staffPin===env.FESTIVAL_TEST_PIN,'Senha de teste incorreta.')
+await q('delete from pin_limits where phone=?',key).run()
+tester=true
+}
+const staff=admin||tester
 const phone=String(f.get('phone')||'').replace(/[\s()+.-]/g,'').replace(/^55(?=\d{10,11}$)/,'')
 const pin=f.get('pin'),token=f.get('token')
 const validPhone=()=>check(typeof phone==='string'&&/^\d{10,11}$/.test(phone),'Informe o WhatsApp com DDD.')
@@ -86,8 +100,8 @@ return json(true)
 }
 if(a==='info')return json({admin,signedIn:!!user,pix:'SIMULACAO',phase:cfg?.phase||'Fechada'})
 if(a==='order'){
-if(!admin||phone)await auth('lookup')
-const o=await q("select id,status,names,method from orders where id=? and (phone=? or ?=1)",id,phone,admin&&!phone?1:0).first()
+if(!staff||phone)await auth('lookup')
+const o=await q("select id,status,names,method from orders where id=? and (phone=? or ?=1)",id,phone,staff&&!phone?1:0).first()
 check(o,'Pedido não encontrado.')
 return json({...o,tickets:await all('select * from tickets where oid=?',id)})
 }
@@ -101,14 +115,15 @@ check(r.meta.changes,'Voto indisponível ou já registrado.')
 return json({...t,phase:cfg.phase,pies:await all('select * from pies'),votes:await all('select * from votes where ticket=?',id)})
 }
 if(a==='scores'||a==='panel'){
-check(admin||a==='scores'&&cfg?.phase==='Encerrada')
+check(staff||a==='scores'&&cfg?.phase==='Encerrada')
 const pies=await all("select p.*,count(v.ticket) total from pies p left join votes v on v.pie=p.id group by p.id order by total desc,p.name")
 if(a==='scores')return json({pies})
+if(tester)return json({tester:true,requests:[],pies,orders:await all("select id,names,status,created,method,case when proof like 'teste-%' then proof else '' end proof from orders order by created desc"),tickets:await all('select oid,name,entered,code from tickets')})
 return json({requests:await all('select phone,requested,expires from buyers where requested is not null order by requested'),pies,orders:await all('select * from orders order by created desc'),tickets:await all('select * from tickets')})
 }
 if(a==='cash'||a==='buy'||a==='manual'||a==='retry'){
 const cash=a==='cash',manual=a==='manual',retry=a==='retry',oid=retry?id:uid()
-if(manual)check(admin)
+if(manual)check(staff)
 else if(cash)check(cfg,'A equipe ainda precisa ativar a administração.')
 else{
 check(cfg,'Ambiente de teste indisponível.')
@@ -133,7 +148,7 @@ await db.batch([q("insert into orders(id,phone,names,status,created,proof,method
 }
 return json({id:oid})
 }
-check(admin)
+check(admin||tester&&['approve','reject','resend','enter','add','remove','phase','proof'].includes(a))
 if(a==='restart'&&demo){
 await db.batch([q("delete from votes"),q("delete from pies"),q("update config set phase='Fechada'")])
 }else if(a==='config'){
@@ -143,6 +158,7 @@ await q('update config set pix=?,recipient=?',pix.trim(),recipient.trim()).run()
 }else if(a==='proof'){
 check(await q('select id from orders where proof=?',id).first())
 if(id.startsWith('teste-'))return new Response('IBN • Festival de Tortas • Simulação de Pix sem valor financeiro.',{headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}})
+check(admin)
 const obj=await env.BUCKET.get(id)
 check(obj,'Arquivo não encontrado.')
 return new Response(obj.body,{headers:{'Content-Type':obj.httpMetadata.contentType,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'attachment'}})

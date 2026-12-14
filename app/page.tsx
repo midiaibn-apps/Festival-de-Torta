@@ -39,6 +39,8 @@ return err?<p>{err}</p>:<video autoPlay muted playsInline ref={video}/>
 }
 function Star(){return <svg viewBox="0 0 60 70" className="star"><path d="M30 0Q33 33 60 35Q33 37 30 70Q27 37 0 35Q27 33 30 0" fill="currentColor"/></svg>}
 export default function Home(){
+const staffKey=useRef('')
+const staffApi=(action,params={})=>api(action,{...params,staffPin:staffKey.current})
 const [n,N]=state(1),[page,P]=state(''),[info,I]=state({}),[names,A]=state([]),[phone,H]=state(''),[data,D]=state({}),[message,M]=state(''),[busy,B]=state(false),[query,Q]=state(''),[scan,S]=state(false),[tab,T]=state('Pedidos'),[menu,U]=state(false),dlg=useRef(null)
 const [pin,setPin]=state(''),[issued,setIssued]=state({}),[secret,setSecret]=state('')
 const [repeat,R]=state(''),[list,setList]=state([])
@@ -50,14 +52,14 @@ const pinInput=title=><label>{title}<input required type="password" inputMode="n
 const steps=['Participantes','Pagamento','Confirmação','Pedido']
 const step=['Participantes','Pagamento','Dinheiro','Pagamento via Pix','Pedido'].includes(page)?(page==='Dinheiro'||page==='Pagamento via Pix'?2:steps.indexOf(page)):-1
 const nav=p=>{if(!p||p==='Meus ingressos'||p==='Recuperar PIN')setPin('')
-if(!p){setSecret('');setIssued({});setList([]);H('');R('');A([]);D({})}
+if(!p){staffKey.current='';T('Pedidos');setSecret('');setIssued({});setList([]);H('');R('');A([]);D({})}
 M('');P(p);S(false);U(false)}
 async function run(fn){if(busy)return;B(true);M('');try{await fn()}catch(e){M(e.message)}finally{B(false)}}
 const refresh=async()=>{const i=await api('info');I(i);return i}
-const order=async id=>{D(await api('order',{id,...credentials()}));nav('Pedido')}
+const order=async id=>{D(await staffApi('order',{id,...credentials()}));nav('Pedido')}
 const ticket=async id=>{D(await api('ticket',{id}));nav('Ingresso')}
-const panel=async()=>{const i=await refresh();if(i.admin){D(await api('panel'));nav('Equipe')}else nav('Administração')}
-const team=(action,params={},msg='')=>run(async()=>{const r=await api(action,params);await panel();M(r.message||msg)})
+const panel=async()=>{const i=await refresh();if(i.admin||staffKey.current){D(await staffApi('panel'));nav('Equipe')}else nav('Administração')}
+const team=(action,params={},msg='')=>run(async()=>{const r=await staffApi(action,params);await panel();M(r.message||msg)})
 useEffect(()=>{run(async()=>{const [k,id]=location.hash.slice(1).split('=');await refresh();if(k==='redefinir'&&id){setSecret(id);history.replaceState(null,'','/');nav('Novo PIN')}if(k==='pedido'&&id)mine();if(k==='ingresso'&&id)await ticket(id)})},[])
 useEffect(()=>{if(page){dlg.current?.showModal();dlg.current.scrollTop=0}else dlg.current?.close()},[page,tab])
 useEffect(()=>{
@@ -65,7 +67,7 @@ useEffect(()=>{
  let active=true
  const timer=setInterval(async()=>{
  if(document.hidden)return
- try{const fresh=await api('order',{id:data.id,...credentials()})
+ try{const fresh=await staffApi('order',{id:data.id,...credentials()})
  if(active&&fresh.status!=='Pendente')D(fresh)}catch{}
  },10000)
  return()=>{active=false;clearInterval(timer)}
@@ -184,9 +186,15 @@ await api('reset',{...credentials(),token:secret});setSecret('');mine();M('PIN s
 {data.phase==='Encerrada'?<button onClick={voting}>Ver resultado</button>:!data.entered?<p>Votação disponível após a entrada e a abertura pela equipe.</p>:data.phase!=='Aberta'?<p>Votação ainda fechada.</p>:cats.map(c=><section key={c}><h3>Melhor torta {c.toLowerCase()}</h3>{data.votes.some(v=>v.category===c)?'Voto registrado':data.pies.filter(p=>p.category===c).map(p=><button key={p.id} onClick={()=>confirm('Confirmar voto em '+p.name+'?')&&run(async()=>D(await api('vote',{id:data.id,pie:p.id})))}>{p.name}</button>)}</section>)}</>}
 {page==='Votação'&&<><h3>{info.phase==='Aberta'?'Votação aberta':'A votação ainda não começou'}</h3><p>Após entrar no evento, abra seu ingresso para votar em uma torta doce e uma salgada.</p><button className="red" onClick={mine}>Meus ingressos</button></>}
 {page==='Resultado'&&ranking()}
-{page==='Administração'&&<><p>Acesso exclusivo da equipe organizadora.</p>{info.signedIn?<a className="outline" target="_top" href="/signout-with-chatgpt?return_to=/">Trocar de conta</a>:<a className="red" target="_top" href="/signin-with-chatgpt?return_to=/">Entrar com ChatGPT</a>}</>}
+{page==='Administração'&&<>
+<form onSubmit={e=>{e.preventDefault();const staffPin=e.currentTarget.elements.namedItem('staffPin').value
+run(async()=>{const result=await api('panel',{staffPin});staffKey.current=staffPin;D(result);T('Pedidos');nav('Equipe')})}}>
+<label>Senha da equipe de teste<input autoFocus required type="password" name="staffPin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="4 dígitos" autoComplete="off"/></label>
+<button type="submit" className="red" disabled={busy}>{busy?'Verificando…':'Entrar no painel'}</button></form>
+{info.signedIn?<a className="outline" target="_top" href="/signout-with-chatgpt?return_to=/">Trocar de conta</a>:<a className="outline" target="_top" href="/signin-with-chatgpt?return_to=/">Entrar com a conta da igreja</a>}</>}
 {page==='Equipe'&&<>
-<div className="actions tabs">{['Pedidos','Portaria','Emitir','Tortas','Pix','Acessos'].filter(t=>!demo||t!=='Pix').map(t=><button key={t} className={tab===t?'active':''} onClick={()=>{T(t);Q('');S(false);M('')}}>{t}{t==='Acessos'&&data.requests?.length>0?' ('+data.requests.length+')':''}</button>)}<button aria-label="Atualizar painel" onClick={()=>run(panel)}><RefreshCw/></button></div>
+{data.tester&&<div className="line"><b>Equipe de teste</b><button className="outline" onClick={()=>nav('')}>Sair do painel</button></div>}
+<div className="actions tabs">{['Pedidos','Portaria','Emitir','Tortas','Pix','Acessos'].filter(t=>(!demo||t!=='Pix')&&(!data.tester||t!=='Acessos')).map(t=><button key={t} className={tab===t?'active':''} onClick={()=>{T(t);Q('');S(false);M('')}}>{t}{t==='Acessos'&&data.requests?.length>0?' ('+data.requests.length+')':''}</button>)}<button aria-label="Atualizar painel" onClick={()=>run(panel)}><RefreshCw/></button></div>
 {tab==='Acessos'&&<>
 <h3>Recuperação de PIN</h3>
 <p>Envie o link somente para o WhatsApp cadastrado. Ele vale por 30 minutos e só pode ser usado uma vez.</p>
@@ -196,18 +204,18 @@ await api('reset',{...credentials(),token:secret});setSecret('');mine();M('PIN s
 <button disabled={busy} onClick={()=>run(async()=>{const x=await api('issue',{phone:r.phone});setIssued({...x,phone:r.phone,until:Date.now()+1800000})})}>{r.expires>Date.now()?'Substituir link anterior':'Gerar link de recuperação'}</button>}</section>)}
 </>}
 {tab==='Pix'&&<form onSubmit={e=>{e.preventDefault();team('config',Object.fromEntries(new FormData(e.target)),'Pix salvo.')}}><label>Chave Pix<input required name="pix" defaultValue={info.pix}/></label><label>Beneficiário<input required name="recipient" defaultValue={info.recipient}/></label><button className="red">Salvar Pix</button></form>}
-{tab==='Emitir'&&<form onSubmit={e=>{e.preventDefault();const names=e.target.person.value.trim(),number=e.target.elements.namedItem('number').value;run(async()=>{const r=await api('manual',{phone:normalize(number),names:JSON.stringify([names])});await order(r.id)})}}><label>Nome do participante<input name="person" required/></label><label>WhatsApp do comprador com DDD<input type="tel" required name="number"/></label><p>Venda em dinheiro • R$ 20,00 já recebidos</p><button className="red" disabled={busy}>Emitir ingresso pago</button></form>}
+{tab==='Emitir'&&<form onSubmit={e=>{e.preventDefault();const names=e.target.person.value.trim(),number=e.target.elements.namedItem('number').value;run(async()=>{const r=await staffApi('manual',{phone:normalize(number),names:JSON.stringify([names])});await order(r.id)})}}><label>Nome do participante<input name="person" required/></label><label>WhatsApp do comprador com DDD<input type="tel" required name="number"/></label><p>Venda em dinheiro • R$ 20,00 já recebidos</p><button className="red" disabled={busy}>Emitir ingresso pago</button></form>}
 {tab==='Pedidos'&&<><p><b>{tickets.length} vendidos e emitidos • R$ {tickets.length*20},00</b></p><p>{orders.filter(o=>o.status==='Pendente').length} pendentes • {orders.filter(o=>o.status==='Confirmado').length} confirmados • {tickets.filter(t=>t.entered).length} entradas</p>
 <div className="box">{['Dinheiro','Pix','Presencial'].map(m=>{
 const total=orders.filter(o=>o.status==='Confirmado'&&payment(o)===m).reduce((sum,o)=>sum+20*JSON.parse(o.names).length,0)
 return m==='Presencial'&&!total?null:<div className="line" key={m}>{m}<b>R$ {total},00</b></div>})}</div>
-{orders.map(o=><section key={o.id} className="box"><b>{JSON.parse(o.names).join(', ')}</b><p>{payment(o)} • {o.status} • R$ {JSON.parse(o.names).length*20} • {o.phone||'Presencial'}</p>
-<div className="actions">{o.proof&&<button onClick={()=>run(()=>api('proof',{id:o.proof}))}><Download/>Comprovante</button>}
+{orders.map(o=><section key={o.id} className="box"><b>{JSON.parse(o.names).join(', ')}</b><p>{payment(o)} • {o.status} • R$ {JSON.parse(o.names).length*20}{!data.tester&&' • '+(o.phone||'Presencial')}</p>
+<div className="actions">{o.proof&&<button onClick={()=>run(()=>staffApi('proof',{id:o.proof}))}><Download/>Comprovante</button>}
 {o.status==='Pendente'&&<><button onClick={()=>confirm(demo?'Simular pagamento confirmado e gerar ingressos?':payment(o)==='Dinheiro'?'Você recebeu R$ '+JSON.parse(o.names).length*20+',00 em dinheiro deste pedido?':'Conferiu o crédito na conta bancária?')&&team('approve',{id:o.id,proof:o.proof})}>{payment(o)==='Dinheiro'?'Confirmar recebimento':'Aprovar Pix'}</button>{o.proof&&<button onClick={()=>team('resend',{id:o.id})}>Pedir reenvio</button>}<button onClick={()=>confirm('Recusar pedido?')&&team('reject',{id:o.id})}>Recusar</button></>}
-<button onClick={()=>run(()=>order(o.id))}>Ver pedido</button></div><details><summary>Corrigir WhatsApp<ChevronDown/></summary><form onSubmit={e=>{e.preventDefault();const next=normalize(e.target.elements.namedItem('number').value);if(confirm('Transferir a consulta deste pedido para '+next+'?'))team('editPhone',{id:o.id,phone:next,previous:o.phone},'WhatsApp atualizado.') }}>
-<label>Novo WhatsApp com DDD<input required type="tel" name="number" defaultValue={o.phone}/></label><button className="outline" disabled={busy}>Salvar número</button></form></details></section>)}</>}
+<button onClick={()=>run(()=>order(o.id))}>Ver pedido</button></div>{!data.tester&&<details><summary>Corrigir WhatsApp<ChevronDown/></summary><form onSubmit={e=>{e.preventDefault();const next=normalize(e.target.elements.namedItem('number').value);if(confirm('Transferir a consulta deste pedido para '+next+'?'))team('editPhone',{id:o.id,phone:next,previous:o.phone},'WhatsApp atualizado.') }}>
+<label>Novo WhatsApp com DDD<input required type="tel" name="number" defaultValue={o.phone}/></label><button className="outline" disabled={busy}>Salvar número</button></form></details>}</section>)}</>}
 {tab==='Portaria'&&<><p>{tickets.filter(t=>t.entered).length} de {tickets.length} entradas</p><button className="red" onClick={()=>{M('');S(!scan)}}><ScanLine/>{scan?'Fechar câmera':'Ler QR Code'}</button>{scan&&<Scanner onCode={enter}/>}<label>Ou selecione uma foto do QR Code<input type="file" accept="image/*" onChange={e=>{S(false);scanPhoto(e.target.files[0]);e.target.value=''}}/></label><input placeholder="Buscar por nome" value={query} onChange={e=>Q(e.target.value)}/>{tickets.filter(t=>t.name.toLowerCase().includes(query.toLowerCase())).map(t=><p key={t.id} className="line">{t.name} • {t.oid.slice(0,6)}{t.entered?' ✓ Entrou':<button disabled={busy} onClick={()=>confirm('Registrar entrada de '+t.name+'?')&&enter(t.code)}>Validar</button>}</p>)}</>}
 {tab==='Tortas'&&<><h3>Votação • {info.phase}</h3>{info.phase==='Fechada'&&<form onSubmit={e=>{e.preventDefault();team('add',Object.fromEntries(new FormData(e.target)));e.target.reset()}}><select name="category">{cats.map(c=><option key={c}>{c}</option>)}</select><input placeholder="Nome da torta" required name="name"/><button className="outline">Adicionar torta</button></form>}
-{info.phase!=='Encerrada'&&<button className="red" onClick={()=>confirm(info.phase==='Fechada'?'Abrir votação e fechar inscrições de tortas?':'Encerrar definitivamente e revelar resultados?')&&team('phase',{phase:info.phase==='Fechada'?'Aberta':'Encerrada'})}>{info.phase==='Fechada'?'Abrir votação':'Encerrar e divulgar'}</button>}{ranking()}{demo&&info.phase==='Encerrada'&&<button className="outline" onClick={()=>confirm('Limpar apenas tortas e votos da simulação?')&&team('restart')}>Reiniciar votação de teste</button>}</>}
+{info.phase!=='Encerrada'&&<button className="red" onClick={()=>confirm(info.phase==='Fechada'?'Abrir votação e fechar inscrições de tortas?':'Encerrar definitivamente e revelar resultados?')&&team('phase',{phase:info.phase==='Fechada'?'Aberta':'Encerrada'})}>{info.phase==='Fechada'?'Abrir votação':'Encerrar e divulgar'}</button>}{ranking()}{demo&&!data.tester&&info.phase==='Encerrada'&&<button className="outline" onClick={()=>confirm('Limpar apenas tortas e votos da simulação?')&&team('restart')}>Reiniciar votação de teste</button>}</>}
 </>}
 </div></div></dialog></>}
