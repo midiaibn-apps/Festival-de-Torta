@@ -6,7 +6,8 @@ const json=x=>Response.json(x,{headers:{'Cache-Control':'no-store'}})
 export async function POST(req:Request){
 try{
 check(req.headers.get('x-festival')==='1')
-const demo=req.headers.get('x-festival-mode')==='teste'
+const demo=true
+check(Number(req.headers.get('content-length')||0)<64000,'Use apenas dados de teste.')
 const db=env.DB,q=(sql,...args)=>{
 const s=demo?sql.replace(/\b(config|orders|tickets|votes|pies|buyers|pin_limits)\b/g,'sandbox_$1'):sql
 const stmt=db.prepare(s)
@@ -14,9 +15,6 @@ return args.length?stmt.bind(...args):stmt
 },all=async(...args)=>(await q(...args).all()).results
 const user=req.headers.get('oai-authenticated-user-id')
 const f=await req.formData(),{action:a,id,names,pix,recipient,phase,category,name,file}=Object.fromEntries(f)
-if(demo&&a==='info'&&user){
-await q("insert or ignore into config(id,owner,pix,recipient) values(1,?,'SIMULACAO','Festival de Tortas')",user).run()
-}
 const cfg=await q('select * from config where id=1').first(),admin=!!user&&user===cfg?.owner
 const now=Date.now()
 const phone=String(f.get('phone')||'').replace(/[\s()+.-]/g,'').replace(/^55(?=\d{10,11}$)/,'')
@@ -46,12 +44,12 @@ check(created.meta.changes,msg)
 }
 await q('delete from pin_limits where phone=?',phone).run()
 }
-if(a==='lookup'){
+if(['lookup','recover','cash','buy','verify','retry'].includes(a)){
 const origin=req.headers.get('cf-connecting-ip')||user||'local'
 const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(origin+'-'+Math.floor(now/600000)))
 const key='lookup-'+btoa(String.fromCharCode(...new Uint8Array(digest)))
 const limit=await q('insert into pin_limits values(?,1,?) on conflict(phone) do update set attempts=attempts+1 returning attempts',key,now+600000).first()
-check(limit.attempts<=30,'Muitas consultas. Aguarde dez minutos ou procure a liderança jovem.')
+check(limit.attempts<=90,'Muitas consultas. Aguarde dez minutos ou procure a liderança jovem.')
 if(limit.attempts===1)await q("delete from pin_limits where until_ms<?",now).run()
 }
 if(a==='lookup'||a==='verify'){
@@ -86,12 +84,7 @@ const saved=await q("update orders set phone=? where id=? and phone=?",phone,id,
 check(saved.meta.changes,'Atualize os pedidos e tente novamente.')
 return json(true)
 }
-if(a==='setup'){
-check(user&&!cfg)
-await q('insert into config(id,owner) values(1,?)',user).run()
-return json(true)
-}
-if(a==='info')return json({admin,setup:!cfg&&!!user,pix:cfg?.pix,recipient:cfg?.recipient,phase:cfg?.phase||'Fechada'})
+if(a==='info')return json({admin,signedIn:!!user,pix:'SIMULACAO',phase:cfg?.phase||'Fechada'})
 if(a==='order'){
 if(!admin||phone)await auth('lookup')
 const o=await q("select id,status,names,method from orders where id=? and (phone=? or ?=1)",id,phone,admin&&!phone?1:0).first()
@@ -118,8 +111,8 @@ const cash=a==='cash',manual=a==='manual',retry=a==='retry',oid=retry?id:uid()
 if(manual)check(admin)
 else if(cash)check(cfg,'A equipe ainda precisa ativar a administração.')
 else{
-check(cfg?.pix,'Pix ainda não configurado.')
-check(file?.size>0&&file.size<=5000000&&['image/jpeg','image/png','application/pdf','image/webp'].includes(file.type),'Envie imagem ou PDF de até 5 MB.')
+check(cfg,'Ambiente de teste indisponível.')
+if(!demo)check(file?.size>0&&file.size<=5000000&&['image/jpeg','image/png','application/pdf','image/webp'].includes(file.type),'Envie imagem ou PDF de até 5 MB.')
 }
 let list=[]
 if(!retry){
@@ -130,8 +123,8 @@ check(manual||/^\d{10,11}$/.test(phone),'Confira o WhatsApp.')
 if(manual&&phone)validPhone()
 if(!manual&&!retry)await auth('create')
 if(retry&&!admin){await auth('lookup');check(await q('select id from orders where id=? and phone=?',oid,phone).first())}
-const proof=manual||cash?'':uid()
-if(!manual&&!cash)await env.BUCKET.put(proof,await file.arrayBuffer(),{httpMetadata:{contentType:file.type}})
+const proof=manual||cash?'':demo?'teste-'+uid():uid()
+if(!demo&&!manual&&!cash)await env.BUCKET.put(proof,await file.arrayBuffer(),{httpMetadata:{contentType:file.type}})
 if(retry){
 const r=await q("update orders set proof=?,status='Pendente' where id=? and status='Reenviar' and (phone=? or ?=1)",proof,oid,phone,admin?1:0).run()
 check(r.meta.changes)
@@ -149,6 +142,7 @@ check(pix?.trim()&&recipient?.trim(),'Preencha os dois campos.')
 await q('update config set pix=?,recipient=?',pix.trim(),recipient.trim()).run()
 }else if(a==='proof'){
 check(await q('select id from orders where proof=?',id).first())
+if(id.startsWith('teste-'))return new Response('IBN • Festival de Tortas • Simulação de Pix sem valor financeiro.',{headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}})
 const obj=await env.BUCKET.get(id)
 check(obj,'Arquivo não encontrado.')
 return new Response(obj.body,{headers:{'Content-Type':obj.httpMetadata.contentType,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'attachment'}})

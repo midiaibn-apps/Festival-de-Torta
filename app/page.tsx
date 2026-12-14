@@ -15,7 +15,7 @@ const r=await fetch('/api',{method:'POST',headers:{'x-festival':'1','x-festival-
 if(!r.ok)throw Error('Falha de conexão. Tente novamente.')
 if(action==='proof'&&!r.headers.get('content-type')?.includes('json')){
 const a=document.createElement('a'),b=await r.blob()
-a.href=URL.createObjectURL(b);a.download='comprovante.'+b.type.split('/')[1];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return
+a.href=URL.createObjectURL(b);a.download='comprovante.'+(b.type.startsWith('text/plain')?'txt':b.type.split('/')[1]);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return
 }
 const v=await r.json();if(v.error)throw Error(v.error);return v
 }
@@ -84,15 +84,11 @@ await order(r.id)
 })
 const payment=o=>o.method||(o.proof?'Pix':'Presencial')
 const checkout=()=>{A(Array.from({length:n},(_,i)=>names[i]||''));nav('Participantes')}
-const upload=retry=><form onSubmit={e=>{e.preventDefault();let file=e.target.proof.files[0]
-if(demo&&!file){
-const canvas=document.createElement('canvas');canvas.width=740;canvas.height=240
-const ctx=canvas.getContext('2d');ctx.fillStyle='#fff5e0';ctx.fillRect(0,0,740,240);ctx.fillStyle='#074d4a';ctx.font='bold 30px sans-serif';ctx.fillText('IBN • Comprovante fictício',36,68);ctx.fillText('Simulação de Pix • R$ '+(retry?JSON.parse(data.names).length:n)*20+',00',36,125);ctx.fillText('Sem valor financeiro',36,185)
-file=new File([new Uint8Array(Array.from(atob(canvas.toDataURL().split(',')[1]),x=>x.charCodeAt(0)))],'simulacao.png',{type:'image/png'})
-}
-run(async()=>{const r=await api(retry?'retry':'buy',{id:data.id||'',names:JSON.stringify(names),...credentials(),file})
-await order(r.id)})}}><label>{demo?'Arquivo de teste opcional • até 5 MB':'Comprovante Pix • JPG, PNG ou PDF até 5 MB'}<input type="file" required={!demo} name="proof" accept="image/jpeg,image/png,application/pdf,image/webp"/></label><button className="red" disabled={busy}>{demo?'Enviar comprovante de teste':'Enviar comprovante'}</button></form>
-const faq=[['O que está incluso no ingresso?','Tortas doces e salgadas à vontade. Refrigerantes serão vendidos à parte.'],['Como recebo meu ingresso?','Envie o comprovante Pix ou pague em dinheiro à equipe. Abra “Meus ingressos” e informe o WhatsApp do comprador com DDD e o PIN de 4 dígitos. Após a confirmação, cada participante terá seu QR Code.'],['Podemos chegar em horários diferentes?','Sim. Cada participante recebe um QR Code individual, válido para uma única entrada.'],['Como funciona a votação?','Após a entrada, abra seu ingresso em “Meus ingressos”. Durante a votação, você pode escolher uma torta doce e uma salgada.'],['Para onde vai a arrecadação?','A arrecadação será destinada ao Acampamento 2027.']]
+const upload=retry=><button className="red" disabled={busy} onClick={()=>run(async()=>{
+const r=await api(retry?'retry':'buy',{id:data.id||'',names:JSON.stringify(names),...credentials()})
+await order(r.id)
+})}>Enviar comprovante fictício</button>
+const faq=[['O que está incluso no ingresso?','Tortas doces e salgadas à vontade. Refrigerantes serão vendidos à parte.'],['Como recebo meu ingresso?','Simule um Pix ou pagamento em dinheiro. Abra “Meus ingressos” e informe o WhatsApp do comprador com DDD e o PIN de 4 dígitos. Após a confirmação, cada participante terá seu QR Code.'],['Podemos chegar em horários diferentes?','Sim. Cada participante recebe um QR Code individual, válido para uma única entrada.'],['Como funciona a votação?','Após a entrada, abra seu ingresso em “Meus ingressos”. Durante a votação, você pode escolher uma torta doce e uma salgada.'],['Para onde vai a arrecadação?','A arrecadação será destinada ao Acampamento 2027.']]
 async function scanPhoto(file){
 if(!file)return
 try{
@@ -144,11 +140,11 @@ return <>
 <button className="red" disabled={busy}>Escolher pagamento</button></form>}
 {page==='Pagamento'&&<>
 <h3>Total R$ {n*20},00</h3>
-<button className="pay" disabled={!info.pix} onClick={()=>nav('Pagamento via Pix')}><QrCode/><span>Pix<small>{info.pix?'Transferir e enviar comprovante':'Indisponível no momento'}</small></span></button>
-<button className="pay" onClick={()=>nav('Dinheiro')}><Banknote/><span>Dinheiro<small>Pagar pessoalmente à equipe</small></span></button>
+<button className="pay" disabled={!info.pix} onClick={()=>nav('Pagamento via Pix')}><QrCode/><span>Pix<small>{info.pix?'Simular o envio do comprovante':'Indisponível no momento'}</small></span></button>
+<button className="pay" onClick={()=>nav('Dinheiro')}><Banknote/><span>Dinheiro<small>Simular pagamento presencial</small></span></button>
 <button onClick={checkout}>Editar participantes</button></>}
-{page==='Dinheiro'&&<><h3>Total R$ {n*20},00</h3><p>{names.join(' • ')}</p><p>{demo?'Simule a entrega do dinheiro na área da equipe.':'Entregue o valor à equipe do festival.'} Os ingressos serão liberados assim que a equipe confirmar o recebimento.</p><button className="red" disabled={busy} onClick={cashOrder}>Registrar pedido em dinheiro</button><button onClick={()=>nav('Pagamento')}>Trocar forma de pagamento</button></>}
-{page==='Pagamento via Pix'&&<><h3>Total R$ {n*20},00</h3>{demo?<><p>Deixe o arquivo em branco para gerar um comprovante fictício. Nenhum Pix será feito.</p>{upload(false)}</>:info.pix?<><p>Beneficiário • {info.recipient}</p><p className="box">{info.pix}</p><button onClick={()=>copy(info.pix)}><Copy/>Copiar chave Pix</button>{upload(false)}</>:<p>As vendas ainda não abriram. A equipe está preparando o Pix.</p>}<button onClick={()=>nav('Pagamento')}>Trocar forma de pagamento</button></>}
+{page==='Dinheiro'&&<><h3>Total R$ {n*20},00</h3><p>{names.join(' • ')}</p><p>{demo?'Nenhum pagamento é necessário neste teste.':'Entregue o valor à equipe do festival.'} Os ingressos serão liberados assim que a equipe confirmar o recebimento.</p><button className="red" disabled={busy} onClick={cashOrder}>Registrar pedido em dinheiro</button><button onClick={()=>nav('Pagamento')}>Trocar forma de pagamento</button></>}
+{page==='Pagamento via Pix'&&<><h3>Total R$ {n*20},00</h3>{demo?<><p>O site vai gerar um comprovante fictício. Nenhum Pix será feito.</p>{upload(false)}</>:info.pix?<><p>Beneficiário • {info.recipient}</p><p className="box">{info.pix}</p><button onClick={()=>copy(info.pix)}><Copy/>Copiar chave Pix</button>{upload(false)}</>:<p>As vendas ainda não abriram. A equipe está preparando o Pix.</p>}<button onClick={()=>nav('Pagamento')}>Trocar forma de pagamento</button></>}
 {page==='Meus ingressos'&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
 const found=await api('lookup',credentials())
 if(!found.length)throw Error('Nenhum pedido encontrado. Confira o WhatsApp e o DDD. Se o número foi cadastrado errado, entre em contato com a liderança jovem para corrigir.')
@@ -173,7 +169,7 @@ await api('reset',{...credentials(),token:secret});setSecret('');mine();M('PIN s
 {page==='Pedido'&&<>
 <h3>{data.status==='Pendente'?'Aguardando confirmação':data.status==='Reenviar'?'Envie outro comprovante':data.status==='Confirmado'?'Pagamento confirmado':data.status}</h3>
 {data.status==='Pendente'&&<div className="stub">
-{data.method==='Dinheiro'&&<p><b>Pagamento em dinheiro • R$ {JSON.parse(data.names).length*20},00</b><br/>{demo?'Aprove o pedido em Área da equipe.':'Entregue o valor à equipe e informe seu nome.'}</p>}
+{data.method==='Dinheiro'&&<p><b>Pagamento em dinheiro • R$ {JSON.parse(data.names).length*20},00</b><br/>{demo?'Aguarde a confirmação da equipe.':'Entregue o valor à equipe e informe seu nome.'}</p>}
 <b>Acompanhe em “Meus ingressos” com o WhatsApp e o PIN da compra.</b>
 <p>Após a confirmação do pagamento, os ingressos aparecerão aqui automaticamente.</p>
 </div>}
@@ -188,7 +184,7 @@ await api('reset',{...credentials(),token:secret});setSecret('');mine();M('PIN s
 {data.phase==='Encerrada'?<button onClick={voting}>Ver resultado</button>:!data.entered?<p>Votação disponível após a entrada e a abertura pela equipe.</p>:data.phase!=='Aberta'?<p>Votação ainda fechada.</p>:cats.map(c=><section key={c}><h3>Melhor torta {c.toLowerCase()}</h3>{data.votes.some(v=>v.category===c)?'Voto registrado':data.pies.filter(p=>p.category===c).map(p=><button key={p.id} onClick={()=>confirm('Confirmar voto em '+p.name+'?')&&run(async()=>D(await api('vote',{id:data.id,pie:p.id})))}>{p.name}</button>)}</section>)}</>}
 {page==='Votação'&&<><h3>{info.phase==='Aberta'?'Votação aberta':'A votação ainda não começou'}</h3><p>Após entrar no evento, abra seu ingresso para votar em uma torta doce e uma salgada.</p><button className="red" onClick={mine}>Meus ingressos</button></>}
 {page==='Resultado'&&ranking()}
-{page==='Administração'&&(info.setup?<><p>Ative a administração com sua conta antes de compartilhar o site. Esta conta será responsável pelo evento.</p><button className="red" onClick={()=>team('setup',{},'Administração ativada. Abra Pix para configurar as vendas.')}>Ativar administração</button></>:<p>Acesso exclusivo da conta organizadora.</p>)}
+{page==='Administração'&&<><p>Acesso exclusivo da equipe organizadora.</p>{info.signedIn?<a className="outline" target="_top" href="/signout-with-chatgpt?return_to=/">Trocar de conta</a>:<a className="red" target="_top" href="/signin-with-chatgpt?return_to=/">Entrar com ChatGPT</a>}</>}
 {page==='Equipe'&&<>
 <div className="actions tabs">{['Pedidos','Portaria','Emitir','Tortas','Pix','Acessos'].filter(t=>!demo||t!=='Pix').map(t=><button key={t} className={tab===t?'active':''} onClick={()=>{T(t);Q('');S(false);M('')}}>{t}{t==='Acessos'&&data.requests?.length>0?' ('+data.requests.length+')':''}</button>)}<button aria-label="Atualizar painel" onClick={()=>run(panel)}><RefreshCw/></button></div>
 {tab==='Acessos'&&<>

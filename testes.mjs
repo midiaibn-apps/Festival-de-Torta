@@ -8,10 +8,14 @@ let src=fs.readFileSync('app/api/route.ts','utf8').replace("import {env} from 'c
 const {POST}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 async function call(action,obj={},admin=false){
 let f=new FormData();for(let [k,v] of Object.entries({action,...obj}))f.set(k,v)
-let r=await POST(new Request('https://test.invalid',{method:'POST',headers:{'x-festival':'1','x-festival-mode':'teste',...admin?{'oai-authenticated-user-id':'owner'}:{}},body:f}));return r.json()}
+let r=await POST(new Request('https://test.invalid',{method:'POST',headers:{'x-festival':'1',...admin?{'oai-authenticated-user-id':'owner'}:{}},body:f}));return r.json()}
+assert.ok((await call('setup',{},true)).error)
+db.exec("insert into sandbox_config(id,owner) values(1,'owner')")
 assert.ok((await call('info',{},true)).admin)
+assert.equal((await call('info')).admin,false)
+assert.ok((await call('panel')).error)
 const details={phone:'31000000000',pin:'0142',names:'["Teste A","Teste B"]'}
-const {id}=await call('buy',{...details,file:new File(['test'],'test.png',{type:'image/png'})})
+const {id}=await call('buy',details)
 assert.ok(id)
 const {proof}=(await call('panel',{},true)).orders[0]
 assert.ok((await call('approve',{proof,id})).error)
