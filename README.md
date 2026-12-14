@@ -1,9 +1,13 @@
 # Festival de Tortas • IBN Mateus Leme
 
-Aplicação web para pedidos, conferência manual de pagamentos, ingressos individuais, portaria e votação.
+Aplicação web para pedidos, ingressos, portaria e votação. Versão de teste com pagamentos simulados e registros separados. Use somente dados fictícios.
 
-## Ambiente de testes
+## Verificação local
+- Node.js 22.13 ou superior, npm ci e npm run build.
+- Execute node testes.mjs na raiz para verificar as operações com SQLite em memória e armazenamento de comprovantes simulado.
+- A prévia online usa um Worker, D1 e R2 privados e o acesso autenticado do ChatGPT Sites. O identificador da instância privada foi omitido.
+- A integração de login da equipe depende de cabeçalhos enviados pela plataforma. Não publique diretamente em outro servidor. Substitua essa autenticação por identificação validada pelo servidor e configure o administrador antes do acesso externo.
+- As migrações estão em drizzle. O frontend usa o modo de testes, com tabelas sandbox_ separadas. Não há sincronização automática com produção, Firebase ou GitHub Pages.
 
-Use apenas dados fictícios. Não faça transferências. O repositório não deve conter dados de participantes, comprovantes, PINs ou credenciais.
-
-O sistema depende de um servidor, banco D1 e armazenamento privado R2. A prévia usa a identidade autenticada do ambiente privado do ChatGPT Sites. GitHub Pages sozinho não executa a aplicação. Para usar outro provedor, substitua a integração de identidade por uma autenticação validada pelo servidor antes de expor o site.
+## Roteiro
+Faça um pedido com nomes fictícios, WhatsApp de teste com DDD e PIN de quatro dígitos. Escolha Pix sem anexar um arquivo para criar um comprovante fictício, ou dinheiro. Aprove na Área da equipe. Em Tortas cadastre pelo menos uma por categoria e abra a votação. Em Portaria leia o QR Code ou valide pelo nome. Abra o ingresso, vote e encerre a votação no painel. Não envie dados de compradores ao repositório.
