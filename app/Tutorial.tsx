@@ -48,6 +48,9 @@ export function Tutorial({demo,start=0,label,finish}:{demo:boolean,start?:number
     if(dialog.current)dialog.current.scrollTop=0
   }
   useEffect(()=>{
+    if(finish && !location.hash && new URLSearchParams(location.search).get('tutorial')==='1' && !dialog.current?.open)open()
+  },[])
+  useEffect(()=>{
     if(!playing||!show)return
     const timer=window.setInterval(()=>{if(!document.hidden)setElapsed(value=>value+100)},100)
     return ()=>window.clearInterval(timer)

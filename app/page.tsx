@@ -41,7 +41,7 @@ return err?<p>{err}</p>:<video autoPlay muted playsInline ref={video}/>
 function Star(){return <svg viewBox="0 0 60 70" className="star"><path d="M30 0Q33 33 60 35Q33 37 30 70Q27 37 0 35Q27 33 30 0" fill="currentColor"/></svg>}
 export default function Home(){
 const staffKey=useRef('')
-const staffApi=(action,params={})=>api(action,{...params,staffPin:staffKey.current})
+const staffApi=(action,params={})=>api(action,{...params,staffPassword:staffKey.current})
 const [n,N]=state(1),[page,P]=state(''),[info,I]=state({}),[names,A]=state([]),[phone,H]=state(''),[data,D]=state({}),[message,M]=state(''),[busy,B]=state(false),[query,Q]=state(''),[scan,S]=state(false),[tab,T]=state('Pedidos'),[menu,U]=state(false),dlg=useRef(null)
 const [pin,setPin]=state(''),[issued,setIssued]=state({}),[secret,setSecret]=state('')
 const [repeat,R]=state(''),[list,setList]=state([])
@@ -115,7 +115,7 @@ return <>
 <div className="hero"><div className="intro"><div className="date"><CalendarDays/>30 JAN 2027 <i/> <Clock3/>19H</div>
 <h1>Festival de<br/><span>Tortas</span><Star/></h1>
 <p className="lead">Tortas doces e salgadas à vontade!</p>
-<a className="place" target="_blank" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr)}><MapPin/><div><b>Igreja Batista Nacional</b><small>{addr}</small></div></a><Tutorial demo={demo} label="Como comprar e usar o ingresso" finish={checkout}/></div>
+<a className="place" target="_blank" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr)}><MapPin/><div><b>Igreja Batista Nacional</b><small>{addr}</small></div></a><Tutorial demo={demo} label="Tutorial • Como comprar e usar o ingresso" finish={checkout}/></div>
 <div className="art"><div className="pratos"><img src="/tortas.webp" alt="Fatias de torta de morango e de frango sobre guardanapo xadrez"/><svg className="vapor" aria-hidden="true" viewBox="0 0 180 160">
 {[36,87,136].map((x,i)=><g key={x} transform={'translate('+x+' '+[15,0,18][i]+')'}><path d="M0 135 C-30 103 29 91 4 58 S-6 22 1 8"/></g>)}
 </svg></div><div className="badge"><b><sup>R$</sup>20</b>por pessoa</div></div></div>
@@ -188,9 +188,9 @@ await api('reset',{...credentials(),token:secret});setSecret('');mine();M('PIN s
 {page==='Votação'&&<><h3>{info.phase==='Aberta'?'Votação aberta':'A votação ainda não começou'}</h3><p>Após entrar no evento, abra seu ingresso para votar em uma torta doce e uma salgada.</p><button className="red" onClick={mine}>Meus ingressos</button></>}
 {page==='Resultado'&&ranking()}
 {page==='Administração'&&<>
-<form onSubmit={e=>{e.preventDefault();const staffPin=e.currentTarget.elements.namedItem('staffPin').value
-run(async()=>{const result=await api('panel',{staffPin});staffKey.current=staffPin;D(result);T('Pedidos');nav('Equipe')})}}>
-<label>Senha da equipe de teste<input autoFocus required type="password" name="staffPin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="4 dígitos" autoComplete="off"/></label>
+<form onSubmit={e=>{e.preventDefault();const staffPassword=e.currentTarget.elements.namedItem('staffPassword').value
+run(async()=>{const result=await api('panel',{staffPassword});staffKey.current=staffPassword;D(result);T('Pedidos');nav('Equipe')})}}>
+<label>Senha administrativa<input autoFocus required type="password" name="staffPassword" autoCapitalize="none" spellCheck={false} placeholder="Digite a senha da equipe" autoComplete="current-password"/></label><small>O PIN de 4 números é exclusivo para os ingressos.</small>
 <button type="submit" className="red" disabled={busy}>{busy?'Verificando…':'Entrar no painel'}</button></form>
 {info.signedIn?<a className="outline" target="_top" href="/signout-with-chatgpt?return_to=/">Trocar de conta</a>:<a className="outline" target="_top" href="/signin-with-chatgpt?return_to=/">Entrar com a conta da igreja</a>}</>}
 {page==='Equipe'&&<>

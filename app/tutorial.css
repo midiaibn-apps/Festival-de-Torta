@@ -61,3 +61,7 @@ dialog.how{width:min(510px,95vw);text-align:left;box-shadow:0 20px 90px #20120e5
 @media(max-width:760px){.intro>.how-open{margin:6px auto 0}.how-body{padding:10px 15px 16px}.how-copy{min-height:0;padding:15px 0}.how-copy p{font-size:16px}.how .how-controls .how-next{padding:0 14px}}
 @media(max-width:365px){.how-body{padding:9px 10px}.how-card{padding:10px}.how .how-controls button{font-size:14px}.how-row,.how-status div{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.how-qty b:first-child,.how-qty svg:last-child,.how-qr i{display:none}.how *{animation:none!important;transition:none!important}}
+
+.intro>button.how-open{background:var(--teal);color:white;border-radius:24px;padding:10px 17px;text-decoration:none;gap:9px;line-height:1.3;box-shadow:0 3px 0 #073c38;transition:background .2s}
+.intro>button.how-open svg{color:white;flex-shrink:0}
+.intro>button.how-open:hover{background:#08625e}

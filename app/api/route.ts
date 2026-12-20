@@ -17,16 +17,16 @@ const user=req.headers.get('oai-authenticated-user-id')
 const f=await req.formData(),{action:a,id,names,pix,recipient,phase,category,name,file}=Object.fromEntries(f)
 const cfg=await q('select * from config where id=1').first(),admin=!!user&&user===cfg?.owner
 const now=Date.now()
-const staffPin=f.get('staffPin')
+const staffPassword=f.get('staffPassword')
 let tester=false
-if(!admin&&demo&&staffPin){
-check(now<Date.parse(env.FESTIVAL_TEST_UNTIL),'A senha de teste expirou.')
+if(!admin&&demo&&staffPassword){
+check(!!env.FESTIVAL_TEAM_PASSWORD,'Acesso da equipe indisponível.')
 const origin=req.headers.get('cf-connecting-ip')||user||'local'
 const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(origin))
 const key='staff-'+btoa(String.fromCharCode(...new Uint8Array(digest)))
 const counter=await q('insert into pin_limits values(?,1,?) on conflict(phone) do update set attempts=case when until_ms<=? then 1 else attempts+1 end,until_ms=case when until_ms<=? then excluded.until_ms else until_ms end returning attempts',key,now+300000,now,now).first()
 check(counter.attempts<=5,'Muitas tentativas. Aguarde cinco minutos.')
-check(typeof staffPin==='string'&&staffPin===env.FESTIVAL_TEST_PIN,'Senha de teste incorreta.')
+check(typeof staffPassword==='string'&&staffPassword===env.FESTIVAL_TEAM_PASSWORD,'Senha administrativa incorreta.')
 await q('delete from pin_limits where phone=?',key).run()
 tester=true
 }
