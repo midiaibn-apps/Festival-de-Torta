@@ -96,3 +96,9 @@ h1{font-size:clamp(46px,13vw,74px);margin:15px auto}.star{right:-12%}.lead{font-
 .stage details{margin-top:10px}
 @media(max-width:435px){.track span{font-size:12px}.track span:not([aria-current]){font-size:0}.track span[aria-current]{flex:2}}
 .testbar{padding:7px 12px;background:var(--teal);color:white;text-align:center;font-size:14px;font-weight:700}.testlabel{color:var(--red);letter-spacing:.05em;font-weight:700;margin-bottom:6px}
+.brand .farol{width:61px;height:auto;flex:none}.brand{gap:6px;white-space:nowrap}
+.progress-order{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:center;color:var(--teal);font-size:14px;font-weight:700;padding:14px 0;border-block:1px solid var(--line)}
+.inside input[type=file]{width:100%;min-width:0;padding:10px;font-size:14px}
+.inside form,.inside label{min-width:0}
+@media(max-width:760px){.brand .farol{width:45px}.brand{gap:4px}.bar{gap:8px}.bar .outline{white-space:nowrap}}
+@media(max-width:370px){.brand .farol{width:33px}.bar .outline svg{display:none}}

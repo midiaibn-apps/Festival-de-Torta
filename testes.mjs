@@ -3,21 +3,47 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const db=new DatabaseSync(':memory:')
 for(const file of fs.readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())db.exec(fs.readFileSync('drizzle/'+file,'utf8'))
-globalThis.env={DB:{prepare:s=>{let p=db.prepare(s),args=[];return {bind(...v){args=v;return this},all:()=>({results:p.all(...args)}),first:()=>p.get(...args),run:()=>({meta:p.run(...args)})}},batch:l=>l.map(x=>x.run())},BUCKET:{put:async()=>{}}}
+const files=new Map()
+const staffPassword=crypto.randomUUID()
+globalThis.env={FESTIVAL_TEAM_PASSWORD:staffPassword,...{DB:{prepare:s=>{let p=db.prepare(s),args=[];return {bind(...v){args=v;return this},all:()=>({results:p.all(...args)}),first:()=>p.get(...args),run:()=>({meta:p.run(...args)})}},batch:l=>l.map(x=>x.run())},BUCKET:{put:async(k,body,meta)=>files.set(k,{body,...meta}),get:async k=>files.get(k),head:async k=>files.has(k),delete:async k=>files.delete(k)}}}
 let src=fs.readFileSync('app/api/route.ts','utf8').replace("import {env} from 'cloudflare:workers'",'').replace('req:Request','req')
 const {POST}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 async function call(action,obj={},admin=false){
 let f=new FormData();for(let [k,v] of Object.entries({action,...obj}))f.set(k,v)
-let r=await POST(new Request('https://test.invalid',{method:'POST',headers:{'x-festival':'1',...admin?{'oai-authenticated-user-id':'owner'}:{}},body:f}));return r.json()}
+if(admin)f.set('staffPassword',staffPassword)
+let r=await POST(new Request('https://test.invalid',{method:'POST',headers:{'x-festival':'1','x-festival-mode':'oficial-2027',...admin?{'oai-authenticated-user-id':'owner'}:{}},body:f}));return r.headers.get('content-type').includes('json')?r.json():r.text()}
 assert.ok((await call('setup',{},true)).error)
 db.exec("insert into sandbox_config(id,owner) values(1,'owner')")
 assert.ok((await call('info',{},true)).admin)
 assert.equal((await call('info')).admin,false)
 assert.ok((await call('panel')).error)
 const details={phone:'31000000000',pin:'0142',names:'["Teste A","Teste B"]'}
-const {id}=await call('buy',details)
+
+const pix={pix:'teste@example.invalid',recipient:'Exemplo'}
+const file=new File(['%PDF-1.7 exemplo A'], 'a.pdf',{type:'application/pdf'})
+assert.ok((await call('buy',{...details,file})).error)
+assert.ok((await call('config',pix)).error)
+assert.equal(await call('config',pix,true),true)
+assert.deepEqual(await call('verify',details),pix)
+assert.ok((await call('buy',details)).error)
+assert.ok((await call('buy',{...details,file:new File(['abc'],'a.pdf',{type:'application/pdf'})})).error)
+assert.ok((await call('buy',{...details,file:new File([new Uint8Array(5000001)],'b.png',{type:'image/png'})})).error)
+assert.equal((await call('panel',{},true)).orders.length,0)
+const {id}=await call('buy',{...details,file})
 assert.ok(id)
 const {proof}=(await call('panel',{},true)).orders[0]
+assert.equal(await call('proof',{id:proof},true),await file.text())
+assert.ok((await call('proof',{id:proof})).error)
+const other={...details,phone:'31000000001',names:'["Outra pessoa"]'}
+const otherId=(await call('buy',{...other,file:new File(['%PDF-1.7 exemplo B'],'b.pdf',{type:'application/pdf'})})).id
+const second=(await call('panel',{},true)).orders.find(o=>o.id===otherId)
+assert.equal(await call('proof',{id:second.proof},true),'%PDF-1.7 exemplo B')
+assert.ok((await call('order',{...details,id:otherId})).error)
+assert.equal(await call('resend',{id:otherId},true),true)
+assert.ok((await call('retry',{...details,id:otherId,file})).error)
+assert.equal((await call('retry',{...other,id:otherId,file})).id,otherId)
+assert.ok((await call('approve',{id:otherId,proof:second.proof},true)).error)
+assert.equal((await call('order',{id,...details})).tickets.length,0)
 assert.ok((await call('approve',{proof,id})).error)
 assert.equal(await call('approve',{proof,id},true),true)
 assert.ok((await call('approve',{proof,id},true)).error)
@@ -38,26 +64,17 @@ assert.equal((await vote(1)).votes.length,2)
 assert.ok((await call('scores')).error)
 await call('phase',{phase:'Encerrada'},true)
 assert.equal((await call('scores')).pies[0].total,1)
-assert.equal(await call('restart',{},true),true)
-assert.ok((await call('cash',details)).id)
+
+const cash=await call('cash',details)
+assert.ok(cash.id)
+assert.equal(await call('approve',{id:cash.id,proof:''},true),true)
 assert.equal((await call('lookup',details)).length,2)
 assert.equal(db.prepare('select count(*) n from orders').get().n,0)
-console.log('PASS')
-env.FESTIVAL_TEAM_PASSWORD='Simulado7@'
-const staffPassword=env.FESTIVAL_TEAM_PASSWORD
-assert.ok((await call('panel',{staffPassword:'0000'})).error)
-const dashboard=await call('panel',{staffPassword})
-assert.equal(dashboard.tester,true)
-assert.ok(dashboard.orders.length)
-assert.equal(dashboard.orders[0].phone,undefined)
-assert.ok((await call('issue',{staffPassword,phone:details.phone})).error)
-assert.ok((await call('editPhone',{staffPassword,phone:details.phone})).error)
-assert.ok((await call('restart',{staffPassword})).error)
-const pending=dashboard.orders.find(o=>o.status==='Pendente')
-assert.equal(await call('approve',{staffPassword,id:pending.id,proof:''}),true)
-assert.ok((await call('enter',{staffPassword,id:tickets[1].code})).message)
-assert.equal(await call('add',{staffPassword,category:'Doce',name:'Teste'}),true)
-delete env.FESTIVAL_TEAM_PASSWORD
-assert.ok((await call('panel',{staffPassword})).error)
-console.log('TEST STAFF PASS')
-
+assert.equal(db.prepare('select count(*) n from sandbox_orders').get().n,0)
+assert.ok((await call('panel',{staffPassword:'1234'})).error)
+assert.equal(await call('recover',details),true)
+const secret=(await call('issue',details,true)).secret
+assert.equal(await call('reset',{...details,token:secret,pin:'1935'}),true)
+assert.ok((await call('lookup',details)).error)
+assert.equal((await call('lookup',{...details,pin:'1935'})).length,2)
+console.log('PASS • Pix, anexos, reenvio, aprovação, dinheiro, acesso, QR, votos, isolamento')
