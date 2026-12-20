@@ -1,0 +1,63 @@
+button.how-open,.inside button.how-open{color:var(--teal);text-decoration:underline;text-underline-offset:4px;font-size:15px;padding:0;min-height:44px}
+button.how-open:hover{color:var(--red)}
+.how-open svg{color:var(--red);width:24px;height:24px}
+.intro>.how-open{display:flex;margin-top:13px}
+dialog.how{width:min(510px,95vw);text-align:left;box-shadow:0 20px 90px #20120e55;background:#fffaee}
+.how-body{padding:16px 24px 24px;color:var(--teal)}
+.how-head,.how-controls,.how-names,.how-qty,.how-row,.how-dots,.how-status div,.how-gate,.how-label,.how-cta,.how-gate>div>div{display:flex;align-items:center;justify-content:center;gap:10px}
+.how-head b{font-size:18px;margin-right:auto}
+.how-head span{font-size:14px}
+.how .how-head button{width:42px;padding:0}
+.how-track{display:flex;margin:0 -2px 10px}
+.how .how-track button{flex:1;min-height:26px;padding:0 2px}
+.how-track span{width:100%;height:5px;background:#dfd5be;border-radius:8px;overflow:hidden}
+.how-track i{display:block;height:100%;background:var(--teal);transition:width .1s linear}
+.how-track [aria-current] i{background:var(--red)}
+.how-art{height:clamp(174px,26vh,216px);background:repeating-linear-gradient(90deg,#b52b1410 0 13px,transparent 13px 26px),repeating-linear-gradient(0deg,#b52b1410 0 13px,transparent 13px 26px),#fff0d1;display:grid;place-items:center;border-radius:16px;overflow:hidden}
+.how-card{width:min(91%,306px);border-radius:15px;background:#fffdf7;box-shadow:0 6px 0 #bda88770,0 10px 24px #6a301617;padding:14px;text-align:center;animation:howPop .5s ease-out}
+.how-qty{gap:20px;position:relative;margin-bottom:10px}
+.how-qty span{display:grid;font-size:26px}
+.how-qty b{grid-area:1/1}
+.how-qty b:first-child{animation:howHide .2s 1.2s both}
+.how-qty b:last-child{animation:howShow .2s 1.2s both}
+.how-qty svg:last-child{position:absolute;left:calc(50% + 36px);top:16px;rotate:-28deg;fill:#ffd479;color:#6e3617;width:28px;height:28px;animation:howTap 3.4s ease-in-out both}
+.how-cta{padding:9px 5px;border-radius:28px;background:var(--red);color:white;font-size:15px;font-weight:700}
+.how-names{font-size:14px;font-weight:bold;gap:6px}
+.how-row{border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:7px;justify-content:start;font-weight:700;font-size:15px;gap:6px}
+.how-row small{font-size:13px;margin:0 0 0 auto;line-height:1.2}
+.how-type{white-space:nowrap;animation:howType 1.8s steps(14) both}
+.how-row svg:last-child{margin-left:auto;color:var(--teal);animation:howShow .35s 1.9s both}
+.scene-1 .how-row:last-child .how-type{animation-delay:2.4s}
+.scene-1 .how-row:last-child svg:last-child{animation-delay:4.3s}
+.how-dots{margin:10px auto}
+.how-dots span{background:#ffefd0;border-radius:8px;width:34px;height:38px;display:grid;place-items:center}
+.how-dots i{background:var(--teal);width:12px;aspect-ratio:1;border-radius:50%;animation:howShow .25s both}
+.scene-5 .how-card{padding:9px 14px}.scene-5 .how-row{margin-top:0;padding:6px}.scene-5 .how-dots{margin:6px auto}
+.scene-3 .how-row{animation:howHighlight 3s both}.scene-3 .how-row:last-child{animation-delay:3s}
+.how-status div{justify-content:start;text-align:left;padding:7px;font-weight:bold;font-size:15px;animation:howShow .45s both}
+.how-status div:nth-child(2){color:#89500b;animation-delay:1s}
+.how-status div:last-child{animation-delay:4s}
+.how-status svg{width:19px}
+.how-qr{position:relative;background:white}
+.how-qr svg{width:min(104px,25vw);height:auto;display:block}
+.how-qr i{position:absolute;inset:0 0 auto;height:3px;background:#c82014;box-shadow:0 0 7px #ff8360;animation:howScan 1.5s ease-in-out 2 alternate forwards}
+.how-gate>div>div{animation:howShow .5s 3s both;font-weight:bold;font-size:14px;line-height:1.15;margin-top:10px}
+.how-copy{padding:20px 0 16px;min-height:205px}
+.how-copy h2{font-size:clamp(24px,6vw,31px)}
+.how-copy p{margin:10px 0;color:var(--ink);font-size:17px}
+.how-copy b{font-size:15px;color:var(--red)}
+.how-controls{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between;gap:3px}
+.how .how-controls button{font-size:15px;padding:0 5px;gap:5px;min-height:44px}
+.how .how-controls .how-next{padding:0 20px;background:var(--red);border-radius:30px;color:white}
+.how-controls svg{width:16px}
+.how.paused .how-card *{animation:none!important}.how.paused .how-qty b:first-child,.how.paused .how-qty svg:last-child,.how.paused .how-qr i{display:none}
+@keyframes howTap{0%{transform:translate(25px,28px);opacity:0}30%,42%{transform:translate(0,-8px);opacity:1}80%{transform:translate(-70px,33px);opacity:1}100%{transform:translate(-70px,33px);opacity:0}}
+@keyframes howShow{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes howHide{from{opacity:1}to{opacity:0}}
+@keyframes howType{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes howHighlight{25%,80%{background:#e1f2e6;border-color:var(--teal)}}
+@keyframes howPop{from{opacity:0;transform:translateY(10px) rotate(-3deg)}}
+@keyframes howScan{0%{top:0;opacity:0}12%,88%{opacity:1}100%{top:100%;opacity:0}}
+@media(max-width:760px){.intro>.how-open{margin:6px auto 0}.how-body{padding:10px 15px 16px}.how-copy{min-height:0;padding:15px 0}.how-copy p{font-size:16px}.how .how-controls .how-next{padding:0 14px}}
+@media(max-width:365px){.how-body{padding:9px 10px}.how-card{padding:10px}.how .how-controls button{font-size:14px}.how-row,.how-status div{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.how-qty b:first-child,.how-qty svg:last-child,.how-qr i{display:none}.how *{animation:none!important;transition:none!important}}

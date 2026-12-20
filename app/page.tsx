@@ -2,6 +2,7 @@
 'use client'
 import {useState as state,useEffect,useRef} from 'react'
 import {Banknote,QrCode,Ticket,MapPin,Clock3,CalendarDays,Minus,Plus,X,Menu,Copy,ChevronDown,LockKeyhole,ScanLine,Trophy,CakeSlice,Heart,MessageCircle,Download,RefreshCw,Mail} from 'lucide-react'
+import {Tutorial} from './Tutorial'
 import {Bilhete} from './bilhete'
 
 const demo=true
@@ -114,7 +115,7 @@ return <>
 <div className="hero"><div className="intro"><div className="date"><CalendarDays/>30 JAN 2027 <i/> <Clock3/>19H</div>
 <h1>Festival de<br/><span>Tortas</span><Star/></h1>
 <p className="lead">Tortas doces e salgadas à vontade!</p>
-<a className="place" target="_blank" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr)}><MapPin/><div><b>Igreja Batista Nacional</b><small>{addr}</small></div></a></div>
+<a className="place" target="_blank" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr)}><MapPin/><div><b>Igreja Batista Nacional</b><small>{addr}</small></div></a><Tutorial demo={demo} label="Como comprar e usar o ingresso" finish={checkout}/></div>
 <div className="art"><div className="pratos"><img src="/tortas.webp" alt="Fatias de torta de morango e de frango sobre guardanapo xadrez"/><svg className="vapor" aria-hidden="true" viewBox="0 0 180 160">
 {[36,87,136].map((x,i)=><g key={x} transform={'translate('+x+' '+[15,0,18][i]+')'}><path d="M0 135 C-30 103 29 91 4 58 S-6 22 1 8"/></g>)}
 </svg></div><div className="badge"><b><sup>R$</sup>20</b>por pessoa</div></div></div>
@@ -137,7 +138,7 @@ return <>
 {names.map((v,i)=><label key={i}>Nome completo • {i+1}<input required value={v} pattern=".*\S.*\S.*" maxLength={90} onChange={e=>A(names.map((x,j)=>j===i?e.target.value:x))}/></label>)}
 {phoneInput}<label>Confirme o WhatsApp<input required type="tel" autoComplete="off" placeholder="Digite o número novamente" value={repeat} onChange={e=>R(e.target.value)}/></label>
 {pinInput('PIN de 4 dígitos')}
-<small>Na primeira compra, escolha um PIN. Use o mesmo PIN nas próximas compras com este número.</small>
+<small>Na primeira compra, crie sua senha de 4 números. Use a mesma nas próximas compras.</small><Tutorial demo={demo} start={1} label="Entenda o WhatsApp e o PIN"/>
 <button type="button" onClick={()=>nav('Recuperar PIN')}>Esqueci ou ainda não tenho PIN</button>
 <button className="red" disabled={busy}>Escolher pagamento</button></form>}
 {page==='Pagamento'&&<>
@@ -154,7 +155,7 @@ setList(found)
 if(found.length===1)await order(found[0].id)
 else nav('Meus pedidos')
 })}}>
-<p>Use o WhatsApp e o PIN da compra.</p>{phoneInput}{pinInput('PIN de 4 dígitos')}
+<Tutorial demo={demo} start={2} label="O que é o PIN?"/>{phoneInput}{pinInput('PIN de 4 dígitos')}
 <button className="red" disabled={busy}>{busy?'Buscando…':'Buscar ingressos'}</button>
 <button type="button" onClick={()=>nav('Recuperar PIN')}>Esqueci ou ainda não tenho PIN</button>
 </form>}
