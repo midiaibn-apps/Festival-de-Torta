@@ -73,7 +73,7 @@ if(limit.attempts===1)await q("delete from pin_limits where until_ms<?",now).run
 if(a==='lookup'||a==='verify'){
 await auth(a)
 if(a==='verify')return json({pix:cfg.pix,recipient:cfg.recipient})
-return json(await all('select id,status,created,json_array_length(names) as amount from orders where phone=? order by created desc',phone))
+return json(await all('select id,status,issuance,created,json_array_length(names) as amount from orders where phone=? order by created desc',phone))
 }
 if(a==='recover'){
 validPhone()
@@ -105,7 +105,7 @@ return json(true)
 if(a==='info')return json({admin,signedIn:!!user,phase:cfg?.phase||'Fechada'})
 if(a==='order'){
 if(!staff||phone)await auth('lookup')
-const o=await q("select id,status,names,method from orders where id=? and (phone=? or ?=1)",id,phone,staff&&!phone?1:0).first()
+const o=await q("select id,status,names,method,issuance from orders where id=? and (phone=? or ?=1)",id,phone,staff&&!phone?1:0).first()
 check(o,'Pedido não encontrado.')
 return json({...o,tickets:await all('select * from tickets where oid=?',id)})
 }
@@ -141,13 +141,29 @@ list=JSON.parse(names)
 check(Array.isArray(list)&&list.length&&list.length<=20&&list.every(n=>typeof n==='string'&&n.trim().length>=2&&n.length<=90),'Confira os nomes.')
 check(manual||/^\d{10,11}$/.test(phone),'Confira o WhatsApp.')
 }
-if(manual&&phone)validPhone()
-if(!manual&&!retry)await auth('create')
+if(manual){
+ validPhone()
+ const issuance=f.get('issuance')||'Venda'
+ const method=issuance==='Cortesia'?'Cortesia':f.get('method')||'Dinheiro'
+ check(['Venda','Doação','Cortesia'].includes(issuance)&&
+  (issuance==='Cortesia'||['Pix','Dinheiro'].includes(method)),'Confira o tipo de emissão e o pagamento.')
+ const chosen=f.get('initialPin')
+ check(!chosen||typeof chosen==='string'&&/^\d{4}$/.test(chosen),'Escolha um PIN de quatro números.')
+ const code=chosen||String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0')
+ const salt=uid(),digest=await hash(code,salt)
+ const results=await db.batch([
+  q("insert into buyers(phone,salt,digest) values(?,?,?) on conflict(phone) do update set salt=excluded.salt,digest=excluded.digest,requested=null,token=null,expires=null where digest is null",phone,salt,digest),
+  q("insert into orders(id,phone,names,status,created,proof,method,issuance) values(?,?,?,'Confirmado',?,'',?,?)",oid,phone,names,now,method,issuance),
+  ...list.map(n=>q('insert into tickets values(?,?,?,?,null)',uid(),uid(),oid,n.trim()))
+ ])
+ return json({id:oid,initialPin:results[0].meta.changes?code:null})
+}
+if(!retry)await auth('create')
 if(retry){
 check(!admin);await auth('lookup')
 check(await q("select id from orders where id=? and phone=? and status='Reenviar' and method='Pix'",oid,phone).first(),'Atualize seu pedido.')
 }
-const proof=manual||cash?'':'festival27/'+oid+'/'+uid()
+const proof=cash?'':'festival27/'+oid+'/'+uid()
 if(proof){
  const stored=await env.BUCKET.put(proof,await file.arrayBuffer(),{httpMetadata:{contentType:file.type}})
  check(stored,'Não foi possível salvar o comprovante. Tente novamente.')
@@ -157,7 +173,7 @@ if(retry){
 const r=await q("update orders set proof=?,status='Pendente' where id=? and status='Reenviar' and (phone=? or ?=1)",proof,oid,phone,admin?1:0).run()
 check(r.meta.changes)
 }else{
-await db.batch([q("insert into orders(id,phone,names,status,created,proof,method) values(?,?,?,?,?,?,?)",oid,phone||'',names,manual?'Confirmado':'Pendente',Date.now(),proof,cash||manual?'Dinheiro':'Pix'),...manual?list.map(n=>q('insert into tickets values(?,?,?,?,null)',uid(),uid(),oid,n)):[]])
+await q("insert into orders(id,phone,names,status,created,proof,method) values(?,?,?,'Pendente',?,?,?)",oid,phone,names,now,proof,cash?'Dinheiro':'Pix').run()
 }
 }catch(err){
  if(proof && !await q('select 1 from orders where proof=?',proof).first())await env.BUCKET.delete(proof)

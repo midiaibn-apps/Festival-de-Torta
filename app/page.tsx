@@ -2,6 +2,8 @@
 'use client'
 import {useState as state,useEffect,useRef} from 'react'
 import {Banknote,QrCode,Ticket,MapPin,Clock3,CalendarDays,Minus,Plus,X,Menu,Copy,ChevronDown,LockKeyhole,ScanLine,Trophy,Heart,MessageCircle,Download,RefreshCw,Mail} from 'lucide-react'
+import {Comprovante} from './Comprovante'
+import {Emissao} from './Emissao'
 import {Tutorial} from './Tutorial'
 import {Bilhete} from './bilhete'
 
@@ -15,7 +17,9 @@ Object.entries({...data,action}).forEach(([k,v])=>f.set(k,v))
 const r=await fetch('/api',{method:'POST',headers:{'x-festival':'1','x-festival-mode':'oficial-2027'},body:f})
 if(!r.ok)throw Error('Falha de conexão. Tente novamente.')
 if(action==='proof'&&!r.headers.get('content-type')?.includes('json')){
-const a=document.createElement('a'),b=await r.blob()
+const b=await r.blob()
+if(data.preview)return b
+const a=document.createElement('a')
 a.href=URL.createObjectURL(b);a.download='comprovante.'+(b.type.startsWith('text/plain')?'txt':b.type.split('/')[1]);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return
 }
 const v=await r.json();if(v.error)throw Error(v.error);return v
@@ -41,6 +45,8 @@ return err?<p>{err}</p>:<video autoPlay muted playsInline ref={video}/>
 function Star(){return <svg viewBox="0 0 60 70" className="star"><path d="M30 0Q33 33 60 35Q33 37 30 70Q27 37 0 35Q27 33 30 0" fill="currentColor"/></svg>}
 export default function Home(){
 const staffKey=useRef('')
+const [receipt,view]=state(null)
+const [issuedAccess,showAccess]=state(null)
 const staffApi=(action,params={})=>api(action,{...params,staffPassword:staffKey.current})
 const [n,N]=state(1),[page,P]=state(''),[info,I]=state({}),[names,A]=state([]),[phone,H]=state(''),[data,D]=state({}),[message,M]=state(''),[busy,B]=state(false),[query,Q]=state(''),[scan,S]=state(false),[tab,T]=state('Pedidos'),[menu,U]=state(false),dlg=useRef(null)
 const [pin,setPin]=state(''),[issued,setIssued]=state({}),[secret,setSecret]=state('')
@@ -52,7 +58,7 @@ const phoneInput=<label>WhatsApp com DDD<input required type="tel" autoComplete=
 const pinInput=title=><label>{title}<input required type="password" inputMode="numeric" autoComplete={page==='Meus ingressos'?'current-password':'new-password'} pattern="[0-9]{4}" maxLength={4} value={pin} placeholder="••••" onChange={e=>setPin(e.target.value.replace(/\D/g,''))}/></label>
 const steps=['Participantes','Pagamento','Confirmação','Pedido']
 const step=['Participantes','Pagamento','Dinheiro','Pagamento via Pix','Pedido'].includes(page)?(page==='Dinheiro'||page==='Pagamento via Pix'?2:steps.indexOf(page)):-1
-const nav=p=>{if(!p||p==='Meus ingressos'||p==='Recuperar PIN')setPin('')
+const nav=p=>{view(null);if(p!=='Pedido')showAccess(null);if(!p||p==='Meus ingressos'||p==='Recuperar PIN')setPin('')
 if(!p){I(i=>({...i,pix:'',recipient:''}));staffKey.current='';T('Pedidos');setSecret('');setIssued({});setList([]);H('');R('');A([]);D({})}
 M('');P(p);S(false);U(false)}
 async function run(fn){if(busy)return;B(true);M('');try{await fn()}catch(e){M(e.message)}finally{B(false)}}
@@ -114,6 +120,9 @@ enter(code.data)
 }
 const enter=id=>{S(false);team('enter',{id})}
 const tickets=data.tickets||[],orders=data.orders||[]
+const units=kind=>orders.filter(o=>o.status==='Confirmado'&&o.issuance===kind).reduce((sum,o)=>sum+JSON.parse(o.names).length,0)
+const free=units('Cortesia'),sponsored=units('Doação')
+const gift=data.issuance==='Cortesia'||data.issuance==='Doação'
 return <>
 <header><div className="wrap bar"><a className="brand" href="#inicio"><img src="/farol-ibn.svg" className="farol" alt=""/>IBN Eventos</a>
 <nav className={menu?'open':''}><a href="#inicio" onClick={()=>U(false)}>Início</a><button onClick={voting}>Votação</button><a href="#duvidas" onClick={()=>U(false)}>Dúvidas</a></nav>
@@ -166,7 +175,7 @@ else nav('Meus pedidos')
 <button className="red" disabled={busy}>{busy?'Buscando…':'Buscar ingressos'}</button>
 <button type="button" onClick={()=>nav('Recuperar PIN')}>Esqueci ou ainda não tenho PIN</button>
 </form>}
-{page==='Meus pedidos'&&<>{list.map(o=><button className="pay" key={o.id} onClick={()=>run(()=>order(o.id))}><Ticket/><span>{o.amount} {o.amount===1?'ingresso':'ingressos'} • {o.status}<small>{new Date(o.created).toLocaleString('pt-BR')}</small></span></button>)}<button onClick={mine}>Consultar outro número</button></>}
+{page==='Meus pedidos'&&<>{list.map(o=><button className="pay" key={o.id} onClick={()=>run(()=>order(o.id))}><Ticket/><span>{o.issuance&&o.issuance!=='Venda'?o.issuance+' • ':''}{o.amount} {o.amount===1?'ingresso':'ingressos'} • {o.status}<small>{new Date(o.created).toLocaleString('pt-BR')}</small></span></button>)}<button onClick={mine}>Consultar outro número</button></>}
 {page==='Recuperar PIN'&&<form onSubmit={e=>{e.preventDefault();run(async()=>{await api('recover',{phone:digits()});nav('Solicitação enviada')})}}>
 <p>Informe o WhatsApp usado na compra. A equipe enviará um link para criar um novo PIN se houver pedidos nesse número.</p>
 {phoneInput}<button disabled={busy} className="red">Pedir link à equipe</button><button type="button" onClick={mine}>Voltar</button></form>}
@@ -177,8 +186,13 @@ await api('reset',{...credentials(),token:secret});setSecret('');mine();M('PIN s
 {phoneInput}{pinInput('Novo PIN de 4 dígitos')}<label>Confirme o PIN<input required type="password" autoComplete="new-password" inputMode="numeric" name="repeat" pattern="[0-9]{4}" maxLength={4}/></label>
 <button className="red" disabled={busy}>Salvar PIN</button></form>}
 {page==='Pedido'&&<>
-<h3>{data.status==='Pendente'?'Aguardando confirmação':data.status==='Reenviar'?'Envie outro comprovante':data.status==='Confirmado'?'Pagamento confirmado':data.status}</h3>
-{['Pendente','Confirmado'].includes(data.status)&&<div className="progress-order"><span>✓ Pedido recebido</span><span>{data.status==='Confirmado'?'✓ Pagamento confirmado':'2. Em análise'}</span><span>{data.status==='Confirmado'?'✓ Ingressos liberados':'3. Liberação'}</span></div>}
+{staffKey.current&&<button className="outline" onClick={()=>run(async()=>{T('Pedidos');await panel()})}>Voltar ao painel</button>}
+{issuedAccess?.id===data.id&&<section className="box"><b>WhatsApp • {issuedAccess.phone}</b>
+{issuedAccess.initialPin?<><h3>PIN • {issuedAccess.initialPin}</h3><p>Este PIN aparece apenas agora. Informe-o em particular ao titular do número.</p></>:<p>O PIN desse número foi mantido. Se a pessoa esqueceu, use a recuperação de PIN.</p>}
+<p>Para consultar, abra “Meus ingressos” com o WhatsApp e o PIN.</p>
+<button onClick={()=>showAccess(null)}>Ocultar dados de acesso</button></section>}
+<h3>{gift?data.issuance+' • Ingressos liberados':data.status==='Pendente'?'Aguardando confirmação':data.status==='Reenviar'?'Envie outro comprovante':data.status==='Confirmado'?'Pagamento confirmado':data.status}</h3>
+{!gift&&['Pendente','Confirmado'].includes(data.status)&&<div className="progress-order"><span>✓ Pedido recebido</span><span>{data.status==='Confirmado'?'✓ Pagamento confirmado':'2. Em análise'}</span><span>{data.status==='Confirmado'?'✓ Ingressos liberados':'3. Liberação'}</span></div>}
 {data.status==='Pendente'&&<div className="stub">
 {data.method==='Pix'&&<p>Recebemos seu comprovante! A liderança jovem vai conferir o pagamento e liberar seus ingressos.</p>}
 {data.method==='Dinheiro'&&<p><b>Pagamento em dinheiro • R$ {JSON.parse(data.names).length*20},00</b><br/>Entregue o valor à equipe e informe seu nome.</p>}
@@ -214,13 +228,21 @@ run(async()=>{const result=await api('panel',{staffPassword});staffKey.current=s
 <button disabled={busy} onClick={()=>run(async()=>{const x=await staffApi('issue',{phone:r.phone});setIssued({...x,phone:r.phone,until:Date.now()+1800000})})}>{r.expires>Date.now()?'Substituir link anterior':'Gerar link de recuperação'}</button>}</section>)}
 </>}
 {tab==='Pix'&&<form onSubmit={e=>{e.preventDefault();team('config',Object.fromEntries(new FormData(e.target)),'Pix salvo. Armazenamento de comprovantes verificado.')}}><label>Chave Pix<input required name="pix" maxLength={150} defaultValue={data.pix}/></label><label>Beneficiário<input required name="recipient" maxLength={160} defaultValue={data.recipient}/></label><button className="red" disabled={busy}>Salvar Pix</button></form>}
-{tab==='Emitir'&&<form onSubmit={e=>{e.preventDefault();const names=e.target.person.value.trim(),number=e.target.elements.namedItem('number').value;run(async()=>{const r=await staffApi('manual',{phone:normalize(number),names:JSON.stringify([names])});await order(r.id)})}}><label>Nome do participante<input name="person" required/></label><label>WhatsApp do comprador com DDD<input type="tel" required name="number"/></label><p>Venda em dinheiro • R$ 20,00 já recebidos</p><button className="red" disabled={busy}>Emitir ingresso pago</button></form>}
-{tab==='Pedidos'&&<>{!data.pix&&<button className="outline" onClick={()=>T('Pix')}>Cadastrar chave Pix para receber pagamentos</button>}<p><b>{tickets.length} vendidos e emitidos • R$ {tickets.length*20},00</b></p><p>{orders.filter(o=>o.status==='Pendente').length} pendentes • {orders.filter(o=>o.status==='Confirmado').length} confirmados • {tickets.filter(t=>t.entered).length} entradas</p>
+{tab==='Emitir'&&<Emissao busy={busy} submit={params=>run(async()=>{
+const result=await staffApi('manual',params)
+showAccess({...result,phone:params.phone})
+D({id:result.id,method:params.method,issuance:params.issuance,status:'Confirmado',names:params.names,tickets:[]})
+nav('Pedido')
+D(await staffApi('order',{id:result.id}))
+})}/>}
+{receipt&&<Comprovante {...receipt} close={()=>view(null)}/>}
+{tab==='Pedidos'&&<>{!data.pix&&<button className="outline" onClick={()=>T('Pix')}>Cadastrar chave Pix para receber pagamentos</button>}<p><b>{tickets.length} emitidos • R$ {(tickets.length-free)*20},00 arrecadados</b></p><p>{tickets.length-free-sponsored} vendidos • {sponsored} doados com pagamento • {free} cortesias</p><p>{orders.filter(o=>o.status==='Pendente').length} pendentes • {orders.filter(o=>o.status==='Confirmado').length} confirmados • {tickets.filter(t=>t.entered).length} entradas</p>
 <div className="box">{['Dinheiro','Pix','Presencial'].map(m=>{
 const total=orders.filter(o=>o.status==='Confirmado'&&payment(o)===m).reduce((sum,o)=>sum+20*JSON.parse(o.names).length,0)
 return m==='Presencial'&&!total?null:<div className="line" key={m}>{m}<b>R$ {total},00</b></div>})}</div>
-{orders.map(o=><section key={o.id} className="box"><b>{JSON.parse(o.names).join(', ')}</b><p>{payment(o)} • {o.status} • R$ {JSON.parse(o.names).length*20}{' • '+(o.phone||'Presencial')}</p>
-<div className="actions">{o.proof&&<button onClick={()=>run(()=>staffApi('proof',{id:o.proof}))}><Download/>Comprovante</button>}
+{orders.map(o=><section key={o.id} className="box"><b>{JSON.parse(o.names).join(', ')}</b><p>{o.issuance==='Doação'?'Doação • ':''}{payment(o)} • {o.status} • R$ {o.issuance==='Cortesia'?0:JSON.parse(o.names).length*20}{' • '+(o.phone||'Presencial')}</p>
+<div className="actions">{o.proof&&<><button disabled={busy} onClick={()=>run(async()=>view({file:await staffApi('proof',{id:o.proof,preview:'1'}),title:JSON.parse(o.names).join(' • ')+' • R$ '+JSON.parse(o.names).length*20+',00'}))}>Visualizar comprovante</button>
+<button disabled={busy} onClick={()=>run(()=>staffApi('proof',{id:o.proof}))}><Download/>Baixar</button></>}
 {o.status==='Pendente'&&<><button onClick={()=>confirm(payment(o)==='Dinheiro'?'Você recebeu R$ '+JSON.parse(o.names).length*20+',00 em dinheiro deste pedido?':'Conferiu o crédito na conta bancária?')&&team('approve',{id:o.id,proof:o.proof})}>{payment(o)==='Dinheiro'?'Confirmar recebimento':'Aprovar Pix'}</button>{o.proof&&<button onClick={()=>team('resend',{id:o.id})}>Pedir reenvio</button>}<button onClick={()=>confirm('Recusar pedido?')&&team('reject',{id:o.id})}>Recusar</button></>}
 <button onClick={()=>run(()=>order(o.id))}>Ver pedido</button></div>{<details><summary>Corrigir WhatsApp<ChevronDown/></summary><form onSubmit={e=>{e.preventDefault();const next=normalize(e.target.elements.namedItem('number').value);if(confirm('Transferir a consulta deste pedido para '+next+'?'))team('editPhone',{id:o.id,phone:next,previous:o.phone},'WhatsApp atualizado.') }}>
 <label>Novo WhatsApp com DDD<input required type="tel" name="number" defaultValue={o.phone}/></label><button className="outline" disabled={busy}>Salvar número</button></form></details>}</section>)}</>}

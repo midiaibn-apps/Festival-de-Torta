@@ -102,3 +102,7 @@ h1{font-size:clamp(46px,13vw,74px);margin:15px auto}.star{right:-12%}.lead{font-
 .inside form,.inside label{min-width:0}
 @media(max-width:760px){.brand .farol{width:45px}.brand{gap:4px}.bar{gap:8px}.bar .outline{white-space:nowrap}}
 @media(max-width:370px){.brand .farol{width:33px}.bar .outline svg{display:none}}
+dialog.receipt{width:min(96vw,800px)}
+.receipt .actions{margin:12px 0}
+.receipt canvas,.receipt img{width:100%;height:auto;border-radius:8px;background:white}
+.receipt img{object-fit:contain}
